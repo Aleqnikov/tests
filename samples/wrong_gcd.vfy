@@ -1,0 +1,29 @@
+function gcd(a: int, b: int) -> int
+requires a >= 0 && b >= 0 && (a > 0 || b > 0);
+ensures result > 0
+     && a % result = 0
+     && b % result = 0;
+{
+    var x: int := a;
+    var y: int := b;
+    var t: int := 0;
+
+    // abs(d) + 1 пробегает все положительные делители.
+    while (y != 0)
+    invariant x >= 0 && y >= 0
+           && (x > 0 || y > 0)
+           && (forall (d: int). (
+                            (((a % (abs(d) + 1) = 0 && b % (abs(d) + 1) = 0) ->
+                (x % (abs(d) + 1) = 0 && y % (abs(d) + 1) = 0))
+               &&
+               ((x % (abs(d) + 1) = 0 && y % (abs(d) + 1) = 0) ->
+                (a % (abs(d) + 1) = 0 && b % (abs(d) + 1) = 0)))
+           ));
+    {
+        t := x % y;
+        x := y;
+        y := t;
+    }
+
+    return x;
+}

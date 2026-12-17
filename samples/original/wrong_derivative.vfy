@@ -1,0 +1,28 @@
+function derivative(p: poly[8]) -> poly[8]
+requires true;
+ensures (forall (k: int). (
+            (k >= 0 && k < 8) ->
+            coeff(result, k) = (k + 1) * coeff(p, k + 1)
+         ))
+     && coeff(result, 8) = rat(0, 1);
+{
+    var out: poly[8] := zero_poly(8);
+    var i: int := 0;
+
+    while (i < 8)
+    invariant i >= 0 && i <= 8
+           && (forall (k: int). (
+              (k >= 0 && k < i) ->
+              coeff(out, k) = ( + 1) * coeff(p, k + 1)
+           ))
+           && (forall (k: int). (
+              (k >= i && k <= 8) ->
+              coeff(out, k) = rat(0, 1)
+           ));
+    {
+        out := set_coeff(out, i, coeff(p, i + 1));
+        i := i + 1;
+    }
+
+    return out;
+}
