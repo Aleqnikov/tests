@@ -32,7 +32,9 @@ public:
         const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
             deadline_ - Clock::now()).count();
         if (left <= 0) throw ProofLimit{};
+#ifndef __EMSCRIPTEN__
         solver.set("timeout", static_cast<unsigned>(left));
+#endif
         solver.set("rlimit", resource_limit_);
         return solver.check() == z3::unsat;
     }

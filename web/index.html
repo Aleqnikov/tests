@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6fb">
+  <meta name="description" content="Редактор и верификатор программ на языке VFY">
+  <title>Верификатор VFY</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="./"><span aria-hidden="true" class="brand-mark">⊢</span><span>VFY <b>Studio</b></span></a>
+      <a class="repo" href="https://github.com/Aleqnikov/tests" target="_blank" rel="noopener noreferrer">Репозиторий <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="intro">
+      <h1>Верификатор программ</h1>
+      <p>Выберите пример или откройте свой файл VFY. Проверка выполняется в браузере.</p>
+    </div>
+
+    <div class="toolbar">
+      <label class="sample-picker">Пример
+        <select id="sample">
+          <optgroup label="С ошибкой">
+            <option value="wrong_gcd.vfy" selected>НОД — с ошибкой</option>
+            <option value="wrong_derivative.vfy">Производная — с ошибкой</option>
+            <option value="wrong_simplify.vfy">Сокращение дроби — с ошибкой</option>
+          </optgroup>
+          <optgroup label="Корректные">
+            <option value="gcd.vfy">Алгоритм Евклида</option>
+            <option value="derivative.vfy">Производная многочлена</option>
+            <option value="simplify.vfy">Сокращение дроби</option>
+          </optgroup>
+          <option value="">Свой код</option>
+        </select>
+      </label>
+      <button type="button" id="open-file" class="button secondary">Открыть .vfy</button>
+      <input id="file-picker" type="file" accept=".vfy,text/plain" hidden>
+      <label class="cross-check"><input type="checkbox" id="cross-check"> Сверить с DPLL</label>
+      <button type="button" id="run" class="button primary">Проверить</button>
+    </div>
+
+    <div class="workspace">
+      <section class="editor" aria-labelledby="filename">
+        <div class="panel-bar editor-bar"><span class="file-marker" aria-hidden="true"></span><h2 id="filename">wrong_gcd.vfy</h2><span class="language">VFY</span></div>
+        <div class="editor-body">
+          <pre class="gutter" id="gutter" aria-hidden="true"></pre>
+          <div class="code-layer">
+            <pre class="highlight" id="highlight" aria-hidden="true"></pre>
+            <textarea id="source" aria-label="Код VFY" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea>
+          </div>
+        </div>
+        <div class="editor-foot"><span id="cursor">Строка 1, столбец 1</span><kbd>Ctrl + Enter</kbd></div>
+      </section>
+
+      <section class="results" id="results" aria-labelledby="results-title">
+        <div class="panel-bar"><h2 id="results-title">Результат проверки</h2><span id="elapsed" class="elapsed"></span></div>
+        <div class="result-body">
+          <div class="summary" id="summary" aria-live="polite" aria-atomic="true" data-state="idle">
+            <span id="status-icon" class="status-icon" aria-hidden="true">·</span>
+            <div class="summary-text"><h3 id="verdict-title">Подготовка примера</h3><p id="verdict-note"></p></div>
+            <code id="verdict-tag" hidden></code>
+          </div>
+
+          <section class="model" id="model" aria-labelledby="model-title" hidden>
+            <div class="section-bar">
+              <h3 id="model-title">Контрпример</h3>
+              <button type="button" class="text-button" id="download-report" hidden>Скачать TXT</button>
+            </div>
+            <p id="model-condition"></p>
+            <div id="model-values"></div>
+            <details id="formula-panel" hidden><summary>Формула Z3</summary><pre id="formula"></pre></details>
+          </section>
+
+          <section class="conditions" id="conditions" aria-labelledby="conditions-title" hidden>
+            <div class="section-bar"><h3 id="conditions-title">Условия корректности</h3><span id="condition-count"></span></div>
+            <ol id="condition-list"></ol>
+          </section>
+          <div id="diagnostic" hidden>
+            <pre id="diagnostic-text"></pre>
+            <button type="button" class="text-button" id="diagnostic-link" hidden>Перейти к строке</button>
+          </div>
+          <ul id="warnings" class="warnings" hidden></ul>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
