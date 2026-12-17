@@ -31,11 +31,18 @@ struct Counterexample {
     std::vector<std::string> notes;
 };
 
+struct BooleanCrossCheck {
+    std::optional<SolverStatus> dpll;
+    std::optional<SolverStatus> z3;
+    std::string reason;
+};
+
 struct SolverResult {
     std::size_t vc_id;
     SolverStatus status;
     std::optional<Counterexample> counterexample;
     std::string reason;
+    std::optional<BooleanCrossCheck> boolean_cross_check{};
 };
 
 enum class AdapterErrorKind { Translation, Solver, Model };

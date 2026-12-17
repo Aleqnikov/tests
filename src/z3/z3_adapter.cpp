@@ -1,4 +1,5 @@
 #include "vfy/z3/z3_adapter.hpp"
+#include "boolean_cross_check.hpp"
 #include "z3_translator.hpp"
 
 namespace vfy::solver {
@@ -16,7 +17,8 @@ Z3CheckOutcome Z3Adapter::check(const std::vector<verification::VerificationCond
             z3::context context;
             stage = AdapterErrorKind::Translation;
             Z3Translator translator(context);
-            auto condition = translator.translate(vc.formula).simplify();
+            const auto translated = translator.translate(vc.formula);
+            const auto condition = translated.simplify();
 
             stage = AdapterErrorKind::Solver;
             z3::solver solver(context);
@@ -32,6 +34,10 @@ Z3CheckOutcome Z3Adapter::check(const std::vector<verification::VerificationCond
                                    translator.counterexample(vc.id, condition, solver.get_model()), {}});
             } else {
                 results.push_back({vc.id, SolverStatus::Unknown, std::nullopt, solver.reason_unknown()});
+            }
+            if (options_.boolean_cross_check) {
+                stage = AdapterErrorKind::Solver;
+                results.back().boolean_cross_check = check_boolean_projection(translated, options_);
             }
         }
         return results;

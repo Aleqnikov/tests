@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iterator>
 #include <sstream>
+#include <string_view>
 
 namespace vfy {
 namespace {
@@ -17,7 +18,7 @@ std::string position(SourceLocation location)
 
 } // namespace
 
-ApplicationOutcome Verifier::verify_file(const std::filesystem::path& path)
+ApplicationOutcome Verifier::verify_file(const std::filesystem::path& path, bool boolean_cross_check)
 {
     std::string stage = "Чтение файла";
     try {
@@ -60,7 +61,8 @@ ApplicationOutcome Verifier::verify_file(const std::filesystem::path& path)
         stage = "Генерация условий корректности";
         auto generated = generator_.generate(*analyzed.analyzed_program, wp_);
         stage = "Проверка Z3";
-        auto checked = adapter_.check(generated.conditions);
+        const solver::Z3Adapter adapter({.boolean_cross_check = boolean_cross_check});
+        auto checked = adapter.check(generated.conditions);
         if (const auto* error = std::get_if<solver::AdapterError>(&checked)) {
             const auto context = error->vc_id ? "VC #" + std::to_string(*error->vc_id) + " — " : "";
             const char* category = "решатель";
@@ -87,13 +89,15 @@ ApplicationOutcome Verifier::verify_file(const std::filesystem::path& path)
 
 int Verifier::run(int argc, char* argv[])
 {
-    if (argc > 2) {
-        std::cerr << "Использование: vfy [путь к файлу .vfy]\n";
+    const bool boolean_cross_check = argc > 1 && std::string_view(argv[1]) == "--cross-check";
+    const int path_index = boolean_cross_check ? 2 : 1;
+    if (argc > path_index + 1) {
+        std::cerr << "Использование: vfy [--cross-check] [путь к файлу .vfy]\n";
         return 2;
     }
     std::string path;
-    if (argc == 2) {
-        path = argv[1];
+    if (argc > path_index) {
+        path = argv[path_index];
     } else {
         std::cout << "Введите путь к файлу .vfy для проверки:\n" << std::flush;
         if (!std::getline(std::cin, path) || path.empty()) {
@@ -101,7 +105,7 @@ int Verifier::run(int argc, char* argv[])
             return 2;
         }
     }
-    const auto outcome = verify_file(path);
+    const auto outcome = verify_file(path, boolean_cross_check);
     if (const auto* error = std::get_if<ApplicationError>(&outcome)) {
         std::cerr << error->stage << ": " << error->message << '\n';
         return 2;

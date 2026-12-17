@@ -7,6 +7,7 @@ namespace vfy::solver {
 struct SolverOptions {
     unsigned timeout_ms{15000};
     unsigned resource_limit{4000000};
+    bool boolean_cross_check{false};
 };
 
 class Z3Adapter {

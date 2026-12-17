@@ -16,13 +16,13 @@ using ApplicationOutcome = std::variant<solver::VerificationResult, ApplicationE
 class Verifier {
 public:
     int run(int argc, char* argv[]);
-    ApplicationOutcome verify_file(const std::filesystem::path& path);
+    ApplicationOutcome verify_file(const std::filesystem::path& path,
+                                   bool boolean_cross_check = false);
 
 private:
     semantic::SemanticAnalyzer semantic_;
     wp::VfyWpCalculator wp_;
     verification::VCGenerator generator_;
-    solver::Z3Adapter adapter_;
     solver::ResultProcessor processor_;
 };
 
