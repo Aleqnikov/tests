@@ -20,7 +20,7 @@ std::string position(SourceLocation location)
 
 ApplicationOutcome Verifier::verify_file(const std::filesystem::path& path, bool boolean_cross_check)
 {
-    std::string stage = "Чтение файла";
+    const std::string stage = "Чтение файла";
     try {
         if (!std::filesystem::is_regular_file(path)) {
             return ApplicationError{stage, "Обычный файл не найден: " + path.string()};
@@ -30,7 +30,17 @@ ApplicationOutcome Verifier::verify_file(const std::filesystem::path& path, bool
         std::string source(std::istreambuf_iterator<char>{input}, {});
         if (input.bad()) return ApplicationError{stage, "Не удалось прочитать " + path.string()};
 
-        stage = "Лексический анализ";
+        return verify_source(source, path, {.boolean_cross_check = boolean_cross_check});
+    } catch (const std::exception& error) {
+        return ApplicationError{stage, error.what()};
+    }
+}
+
+ApplicationOutcome Verifier::verify_source(const std::string& source, const std::filesystem::path& path,
+                                           const solver::SolverOptions& options)
+{
+    std::string stage = "Лексический анализ";
+    try {
         const auto tokens = tokenize(source);
         stage = "Синтаксический анализ";
         auto parsed = parser::Parser(tokens).parse();
@@ -44,7 +54,7 @@ ApplicationOutcome Verifier::verify_file(const std::filesystem::path& path, bool
                 for (auto type : error.expected) details << ' ' << tokenTypeName(type);
             }
             details << ')';
-            return ApplicationError{stage, details.str()};
+            return ApplicationError{stage, details.str(), error.location};
         }
 
         stage = "Семантический анализ";
@@ -55,20 +65,27 @@ ApplicationOutcome Verifier::verify_file(const std::filesystem::path& path, bool
                 details << '\n' << position(diagnostic.span.begin) << " ["
                         << semantic::to_string(diagnostic.code) << "] " << diagnostic.message;
             }
-            return ApplicationError{stage, details.str()};
+            return ApplicationError{stage, details.str(), analyzed.diagnostics.front().span.begin};
         }
 
         stage = "Генерация условий корректности";
         auto generated = generator_.generate(*analyzed.analyzed_program, wp_);
         stage = "Проверка Z3";
-        const solver::Z3Adapter adapter({.boolean_cross_check = boolean_cross_check});
+        const solver::Z3Adapter adapter(options);
         auto checked = adapter.check(generated.conditions);
         if (const auto* error = std::get_if<solver::AdapterError>(&checked)) {
             const auto context = error->vc_id ? "VC #" + std::to_string(*error->vc_id) + " — " : "";
             const char* category = "решатель";
             if (error->category == solver::AdapterErrorKind::Translation) category = "трансляция";
             if (error->category == solver::AdapterErrorKind::Model) category = "модель";
-            return ApplicationError{stage, context + category + ": " + error->message};
+            std::optional<SourceLocation> location;
+            for (const auto& vc : generated.conditions) {
+                if (vc.id == error->vc_id) {
+                    location = vc.location;
+                    break;
+                }
+            }
+            return ApplicationError{stage, context + category + ": " + error->message, location};
         }
 
         stage = "Обработка результатов";
@@ -81,7 +98,7 @@ ApplicationOutcome Verifier::verify_file(const std::filesystem::path& path, bool
         }
         return std::get<solver::VerificationResult>(std::move(processed));
     } catch (const LexingError& error) {
-        return ApplicationError{stage, error.what()};
+        return ApplicationError{stage, error.what(), error.location};
     } catch (const std::exception& error) {
         return ApplicationError{stage, error.what()};
     }

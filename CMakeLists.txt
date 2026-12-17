@@ -30,11 +30,24 @@ add_library(vfy_core
 target_include_directories(vfy_core PUBLIC include PRIVATE src src/lexer "${Z3_INCLUDE_DIR}")
 target_link_libraries(vfy_core PRIVATE "${Z3_LIBRARY}")
 
-add_executable(vfy src/verifier/main.cpp)
-target_link_libraries(vfy PRIVATE vfy_core)
+if(EMSCRIPTEN)
+    target_compile_options(vfy_core PRIVATE -fexceptions)
+    add_executable(vfy_web web/bridge.cpp)
+    target_compile_options(vfy_web PRIVATE -fexceptions)
+    target_link_libraries(vfy_web PRIVATE vfy_core)
+    target_link_options(vfy_web PRIVATE
+        -fexceptions --bind --no-entry
+        -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web,worker,node
+        -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=536870912
+        -sSTACK_SIZE=8388608)
+    set_target_properties(vfy_web PROPERTIES OUTPUT_NAME vfy SUFFIX ".mjs")
+else()
+    add_executable(vfy src/verifier/main.cpp)
+    target_link_libraries(vfy PRIVATE vfy_core)
+endif()
 
 include(CTest)
-if(BUILD_TESTING)
+if(BUILD_TESTING AND NOT EMSCRIPTEN)
     foreach(module lexer parser semantic wp vc_generator z3_result boolean_cross_check)
         add_executable(test_${module} tests/test_${module}.cpp)
         target_include_directories(test_${module} PRIVATE src/lexer)
