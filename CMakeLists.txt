@@ -20,6 +20,7 @@ add_library(vfy_core
     src/wp/wp_calculator.cpp
     src/verification/vc_generator.cpp
     src/sat/dpll.cpp
+    src/z3/arithmetic_proof.cpp
     src/z3/boolean_cross_check.cpp
     src/z3/z3_translator.cpp
     src/z3/z3_adapter.cpp
@@ -47,4 +48,12 @@ if(BUILD_TESTING)
         add_test(NAME ${module} COMMAND test_${module})
     endforeach()
     target_include_directories(test_boolean_cross_check PRIVATE src)
+
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/arithmetic-examples")
+    add_test(NAME arithmetic_examples
+        COMMAND "${CMAKE_COMMAND}" "-DVFY=$<TARGET_FILE:vfy>"
+                "-DSAMPLES=${CMAKE_CURRENT_SOURCE_DIR}/samples"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_arithmetic_examples.cmake")
+    set_tests_properties(arithmetic_examples PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/arithmetic-examples")
 endif()
