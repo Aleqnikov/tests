@@ -1,0 +1,60 @@
+function simplify(r: rat) -> rat
+requires den(r) > 0;
+ensures den(result) > 0
+     && num(result) * den(r) = num(r) * den(result)
+     && (forall (d: int). (
+        d > 1 -> !(
+            abs(num(result)) % d = 0
+            && den(result) % d = 0
+        )
+     ));
+{
+    var n: int := abs(num(r));
+    var d: int := den(r);
+
+    var x: int := n;
+    var y: int := d;
+    var t: int := 0;
+
+    var g: int := 1;
+    var result_num: int := 0;
+
+    if (n = 0)
+    {
+        d := 1;
+    }
+    else
+    {
+        while (y != 0)
+        invariant x >= 0 && y >= 0
+               && (x > 0 || y > 0)
+               && (forall (q: int). (
+                  q > 0 ->
+                  (((n % q = 0 && d % q = 0) ->
+                    (x % q = 0 && y % q = 0))
+                   &&
+                   ((x % q = 0 && y % q = 0) ->
+                    (n % q = 0 && d % q = 0)))
+               ));
+        {
+            t := x % y;
+            x := y;
+            y := t;
+        }
+        g := x;
+
+        n := n div g;
+        d := d div g;
+    }
+
+    if (num(r) < 0)
+    {
+        result_num := -n;
+    }
+    else
+    {
+        result_num := n;
+    }
+
+    return rat(result_num, d);
+}

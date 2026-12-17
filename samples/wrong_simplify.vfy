@@ -1,0 +1,45 @@
+function simplify(r: rat) -> rat
+// Вход 2/2 даёт воспроизводимый контрпример с тем же телом функции.
+requires num(r) = 2 && den(r) = 2;
+ensures den(result) > 0
+     && num(result) * den(r) = num(r) * den(result);
+{
+    var n: int := abs(num(r));
+    var d: int := den(r);
+
+    var x: int := n;
+    var y: int := d;
+    var t: int := 0;
+
+    var g: int := 1;
+    var result_num: int := 0;
+
+    if (n = 0)
+    {
+        d := 1;
+    }
+    else
+    {
+        while (y != 0)
+        invariant x = 2 && (y = 2 || y = 0);
+        {
+            t := x % y;
+            x := y;
+            y := t;
+        }
+        g := x;
+
+        n := n div g;
+    }
+
+    if (num(r) < 0)
+    {
+        result_num := -n;
+    }
+    else
+    {
+        result_num := n;
+    }
+
+    return rat(result_num, d);
+}

@@ -1,0 +1,28 @@
+1. Логика Хоара, правила которые она задаёт
+Входной файл .vfy
+Алгоритм + requires + ensures + invariant
+↓
+1. Frontend
+Lexer → Parser
+↓
+2. AST
+Expression, Formula, Statement, Program
+↓
+3. Semantic Analyzer
+Проверка типов и семантической корректности
+↓
+4. Verification Engine (Математическое ядро на основе логики Хоара):
+• Substitution — Подстановка переменных
+• WP Calculator — Вычисление wp
+• VC Generator — Генерация условий корректности
+↓
+5. Z3 Adapter
+Преобразование формул и взаимодействие с Z3
+↓
+6. Result Processor
+Интерпретация результатов и контрпримеров
+↓
+Возможные результаты:
+• Proved — Доказано
+• Failed — Опровергнуто
+• Unknown — Неизвестно
