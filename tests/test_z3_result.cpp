@@ -73,6 +73,15 @@ int main()
     assert(unsafe.conditions.at(1).kind == VCKind::PreconditionSafety);
     assert(unsafe.solver_results.at(1).status == SolverStatus::Sat);
 
+    const auto unsafe_quantifier = runChecks(R"(
+        function unsafe_quantifier(a: int) -> int
+        requires a = 1;
+        ensures forall (k: int). (k > 0 -> a % k >= 0);
+        { return 0; }
+    )");
+    assert(unsafe_quantifier.solver_results.at(0).status == SolverStatus::Sat);
+    assert(unsafe_quantifier.solver_results.at(0).counterexample.has_value());
+
     const auto capture = runChecks(R"(
         function capture(x: int) -> int
         requires true; ensures forall (x: int). result = x; { return x; }
