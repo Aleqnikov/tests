@@ -19,12 +19,14 @@ add_library(vfy_core
     src/semantic/semantic_analyzer.cpp
     src/wp/wp_calculator.cpp
     src/verification/vc_generator.cpp
+    src/sat/dpll.cpp
+    src/z3/boolean_cross_check.cpp
     src/z3/z3_translator.cpp
     src/z3/z3_adapter.cpp
     src/z3/result_processor.cpp
     src/verifier/verifier.cpp
 )
-target_include_directories(vfy_core PUBLIC include PRIVATE src/lexer "${Z3_INCLUDE_DIR}")
+target_include_directories(vfy_core PUBLIC include PRIVATE src src/lexer "${Z3_INCLUDE_DIR}")
 target_link_libraries(vfy_core PRIVATE "${Z3_LIBRARY}")
 
 add_executable(vfy src/verifier/main.cpp)
@@ -32,7 +34,7 @@ target_link_libraries(vfy PRIVATE vfy_core)
 
 include(CTest)
 if(BUILD_TESTING)
-    foreach(module lexer parser semantic wp vc_generator z3_result)
+    foreach(module lexer parser semantic wp vc_generator z3_result boolean_cross_check)
         add_executable(test_${module} tests/test_${module}.cpp)
         target_include_directories(test_${module} PRIVATE src/lexer)
         target_link_libraries(test_${module} PRIVATE vfy_core)
@@ -44,4 +46,5 @@ if(BUILD_TESTING)
         endif()
         add_test(NAME ${module} COMMAND test_${module})
     endforeach()
+    target_include_directories(test_boolean_cross_check PRIVATE src)
 endif()

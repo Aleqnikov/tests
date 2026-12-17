@@ -212,6 +212,17 @@ ResultProcessingOutcome ResultProcessor::process(const VerificationRun& run) con
                 << "] " << statusName(entry.result.status);
         if (entry.result.status == SolverStatus::Unknown) output_ << " (" << entry.result.reason << ')';
         output_ << '\n';
+        if (const auto& cross_check = entry.result.boolean_cross_check) {
+            output_ << "  Булева кросс-проверка: ";
+            if (cross_check->dpll && cross_check->z3) {
+                output_ << "DPLL " << statusName(*cross_check->dpll)
+                        << ", Z3 " << statusName(*cross_check->z3);
+                if (!cross_check->reason.empty()) output_ << " (" << cross_check->reason << ')';
+            } else {
+                output_ << "пропущена (" << cross_check->reason << ')';
+            }
+            output_ << '\n';
+        }
     }
     if (report.counterexample_file) {
         output_ << "Counterexample file: " << report.counterexample_file->string() << '\n';
