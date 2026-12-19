@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Демонстрация верификатора VFY</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #16181d;
+      color: #d6d8de;
+      font: 14px/1.55 "SF Mono", "Cascadia Code", Consolas, "Liberation Mono", monospace;
+    }
+    .wrap { width: min(100%, 1060px); margin: auto; padding: 24px 16px 48px; }
+    header { margin-bottom: 22px; }
+    h1 { margin: 0; color: #e8eaf0; font-size: clamp(22px, 4vw, 30px); }
+    h2 { margin: 0 0 10px; color: #e8eaf0; font-size: 17px; }
+    .sub, .note { color: #a2aabd; }
+    .sub { margin: 4px 0 8px; }
+    .note { margin: 14px 0 0; font-size: 12px; }
+    a { color: #94bcff; }
+    button {
+      border: 1px solid #414b60;
+      border-radius: 6px;
+      background: #23262e;
+      color: #d4dae6;
+      padding: 7px 10px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #303747; }
+    button[aria-pressed="true"], button[aria-pressed="true"]:hover {
+      border-color: #78a6ff;
+      background: #2f5db2;
+      color: #fff;
+    }
+    button:disabled { opacity: .45; cursor: default; }
+    :focus-visible { outline: 2px solid #94bcff; outline-offset: 2px; }
+    .tabs, .nav { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tabs { margin-bottom: 14px; }
+    .nav { margin-top: 14px; }
+    .term { overflow: hidden; border: 1px solid #343b4b; border-radius: 8px; background: #0c0e12; }
+    .tbar { border-bottom: 1px solid #343b4b; padding: 8px 14px; background: #1b1e25; color: #a5adbd; }
+    .scene { padding: 16px; }
+    .scene[hidden] { display: none; }
+    .lead { margin: 0 0 10px; }
+    pre {
+      background: #14171e;
+      border: 1px solid #343b4b;
+      border-radius: 6px;
+      padding: 12px;
+      margin: 10px 0 0;
+      font: inherit;
+      font-size: 13px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    details { margin-top: 12px; }
+    summary { width: fit-content; color: #94bcff; cursor: pointer; }
+    .cmd, .proved { color: #7ee787; }
+    .failed { color: #ff9390; }
+    .unknown { color: #edbd57; }
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: 13px; }
+    th, td { padding: 6px 9px; border: 1px solid #343b4b; text-align: left; vertical-align: top; }
+    thead th { color: #d4dae6; background: #1b1e25; }
+    tbody th { font-weight: 400; }
+    th[scope="row"] { overflow-wrap: anywhere; }
+    @media (max-width: 540px) {
+      .wrap { padding: 16px 10px 24px; }
+      .scene { padding: 12px; }
+      table, pre { font-size: 12px; }
+      th, td { padding: 5px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1>VFY — верификатор программ</h1>
+      <p class="sub">Запись сборки, тестов и проверки программ для защиты проекта</p>
+      <a href="https://raw.githubusercontent.com/Aleqnikov/tests/38e499921bed3c57211efdbb4c08f7ab664ea59d/Kollok-4385-VFY.zip">Скачать проверенную сборку проекта</a>
+    </header>
+    <nav class="tabs" aria-label="Разделы демонстрации">
+      <button type="button" aria-controls="overview" aria-pressed="true">О проекте</button>
+      <button type="button" aria-controls="build" aria-pressed="false">Сборка</button>
+      <button type="button" aria-controls="tests" aria-pressed="false">Тесты</button>
+      <button type="button" aria-controls="derivative" aria-pressed="false">derivative.vfy</button>
+      <button type="button" aria-controls="gcd" aria-pressed="false">gcd.vfy</button>
+      <button type="button" aria-controls="simplify" aria-pressed="false">simplify.vfy</button>
+      <button type="button" aria-controls="wrong-gcd" aria-pressed="false">wrong_gcd.vfy</button>
+      <button type="button" aria-controls="wrong-derivative" aria-pressed="false">wrong_derivative.vfy</button>
+      <button type="button" aria-controls="wrong-simplify" aria-pressed="false">wrong_simplify.vfy</button>
+      <button type="button" aria-controls="correct-swap" aria-pressed="false">correct_swap.vfy</button>
+      <button type="button" aria-controls="wrong-swap" aria-pressed="false">wrong_swap.vfy</button>
+    </nav>
+    <div class="term">
+      <div class="tbar">vfy@defense — ~/project</div>
+    <section class="scene" id="overview" aria-labelledby="overview-title">
+      <h2 id="overview-title">О проекте</h2>
+      <p class="lead">Верификатор строит условия корректности по исходнику и контракту VFY. Z3 проверяет, существует ли контрпример к каждому условию.</p>
+      <p class="lead"><b class="proved">PROVED</b> — все условия доказаны. <b class="failed">FAILED</b> — найден контрпример. <b class="unknown">UNKNOWN</b> — решатель не дал определённого ответа.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Вход</th><th scope="col">Вердикт</th><th scope="col">Результат</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">derivative.vfy</th><td class="proved">PROVED</td><td>Доказан контракт на коэффициенты производной.</td></tr>
+            <tr><th scope="row">gcd.vfy</th><td class="proved">PROVED</td><td>Доказаны контракт на НОД и инвариант цикла.</td></tr>
+            <tr><th scope="row">simplify.vfy</th><td class="proved">PROVED</td><td>Доказаны равенство дробей и несократимость результата.</td></tr>
+            <tr><th scope="row">wrong_gcd.vfy</th><td class="proved">PROVED</td><td>Тело вычисляет НОД. Ослабленный контракт требует общего делителя.</td></tr>
+            <tr><th scope="row">wrong_derivative.vfy</th><td class="failed">FAILED</td><td>Контрпример к выходу из цикла. При обновлении коэффициента пропущен множитель.</td></tr>
+            <tr><th scope="row">wrong_simplify.vfy</th><td class="failed">FAILED</td><td>Модель на выходе из цикла даёт вход -3/6. Код возвращает -1/6 и меняет значение дроби.</td></tr>
+            <tr><th scope="row">correct_swap.vfy</th><td class="proved">PROVED</td><td>Доказано, что после обмена переменные содержат нужные значения.</td></tr>
+            <tr><th scope="row">wrong_swap.vfy</th><td class="failed">FAILED</td><td>При a = 1, b = 0 второе присваивание читает уже перезаписанное значение.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Запись сделана на GCC 14.2.0, Z3 4.8.12 и CMake 4.5.1. Длинные пути в выводе сокращены. Исходники двух примеров обмена доступны в соответствующих вкладках.</p>
+    </section>
+    <section class="scene" id="build" aria-labelledby="build-title" hidden>
+      <h2 id="build-title">Сборка</h2>
+      <p class="lead">Сборка распакованного проекта с Z3 4.8.12.</p>
+      <pre><span class="cmd">$ cmake -S . -B build -DZ3_INCLUDE_DIR=/path/to/z3/include \
+  -DZ3_LIBRARY=/path/to/z3/lib/libz3.so</span>
+-- The CXX compiler identification is GNU 14.2.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (0.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: ./build</pre>
+      <details><summary>Полный вывод сборки</summary>
+        <pre><span class="cmd">$ cmake --build build --parallel 2</span>
+[  3%] Building CXX object CMakeFiles/vfy_core.dir/src/common/token.cpp.o
+[  6%] Building CXX object CMakeFiles/vfy_core.dir/src/lexer/Lexer.cpp.o
+[ 10%] Building CXX object CMakeFiles/vfy_core.dir/src/parser/parser.cpp.o
+./src/parser/parser.cpp: In function ‘vfy::ast::ExpressionPtr vfy::parser::{anonymous}::makeExpression(vfy::ast::ExpressionNode, vfy::SourceSpan)’:
+./src/parser/parser.cpp:22:73: warning: missing initializer for member ‘vfy::ast::Expression::type’ [-Wmissing-field-initializers]
+   22 |     return std::make_shared&lt;Expression&gt;(Expression{std::move(node), span});
+      |                                                                         ^
+./src/parser/parser.cpp: In member function ‘vfy::ast::StatementPtr vfy::parser::Parser::parseAssignment()’:
+./src/parser/parser.cpp:253:93: warning: missing initializer for member ‘vfy::ast::VariableReference::symbol’ [-Wmissing-field-initializers]
+  253 |     VariableReference target{targetToken.lexeme, spanFrom(targetToken.location, targetToken)};
+      |                                                                                             ^
+./src/parser/parser.cpp: In member function ‘vfy::ast::Formula vfy::parser::Parser::parseFormulaUnary()’:
+./src/parser/parser.cpp:360:83: warning: missing initializer for member ‘vfy::ast::ForAllFormula::symbol’ [-Wmissing-field-initializers]
+  360 |                                         std::make_shared&lt;Formula&gt;(std::move(body))}, span);
+      |                                                                                   ^
+./src/parser/parser.cpp: In member function ‘vfy::ast::ExpressionPtr vfy::parser::Parser::parsePrimaryExpression()’:
+./src/parser/parser.cpp:498:94: warning: missing initializer for member ‘vfy::ast::VariableReference::symbol’ [-Wmissing-field-initializers]
+  498 |         return makeExpression(VariableReference{token.lexeme, spanFrom(token.location, token)},
+      |                                                                                              ^
+[ 13%] Building CXX object CMakeFiles/vfy_core.dir/src/semantic/semantic_analyzer.cpp.o
+[ 17%] Building CXX object CMakeFiles/vfy_core.dir/src/verification/vc_generator.cpp.o
+./src/verification/vc_generator.cpp: In member function ‘vfy::ast::FormulaPtr vfy::verification::{anonymous}::Collector::equation(const std::string&amp;, const vfy::SourceSpan&amp;, vfy::semantic::SymbolId, const vfy::ast::ExpressionPtr&amp;) const’:
+./src/verification/vc_generator.cpp:185:56: warning: missing initializer for member ‘vfy::ast::Expression::type’ [-Wmissing-field-initializers]
+  185 |             VariableReference{name, span, symbol}, span});
+      |                                                        ^
+[ 20%] Building CXX object CMakeFiles/vfy_core.dir/src/wp/wp_calculator.cpp.o
+./src/wp/wp_calculator.cpp: In function ‘vfy::wp::{anonymous}::E vfy::wp::{anonymous}::number(std::size_t)’:
+./src/wp/wp_calculator.cpp:39:90: warning: missing initializer for member ‘vfy::ast::Type::degree’ [-Wmissing-field-initializers]
+   39 |                                                              ast::Type{ast::TypeKind::Int}});
+      |                                                                                          ^
+./src/wp/wp_calculator.cpp: In member function ‘vfy::ast::FormulaPtr vfy::wp::WpCalculator::def(const vfy::wp::{anonymous}::E&amp;) const’:
+./src/wp/wp_calculator.cpp:206:65: warning: missing initializer for member ‘vfy::ast::Type::degree’ [-Wmissing-field-initializers]
+  206 |                                     ast::Type{ast::TypeKind::Int}});
+      |                                                                 ^
+./src/wp/wp_calculator.cpp: In member function ‘vfy::ast::FormulaPtr vfy::wp::WpCalculator::def(const vfy::wp::{anonymous}::F&amp;) const’:
+./src/wp/wp_calculator.cpp:304:58: warning: missing initializer for member ‘vfy::ast::ForAllFormula::symbol’ [-Wmissing-field-initializers]
+  304 |         ast::ForAllFormula rebuilt{forall-&gt;variable, safe};
+      |                                                          ^
+[ 24%] Building CXX object CMakeFiles/vfy_core.dir/src/integration/token_bridge.cpp.o
+[ 27%] Building CXX object CMakeFiles/vfy_core.dir/src/integration/type_annotator.cpp.o
+[ 31%] Building CXX object CMakeFiles/vfy_core.dir/src/z3/formula_printer.cpp.o
+[ 34%] Building CXX object CMakeFiles/vfy_core.dir/src/z3/z3_translator.cpp.o
+[ 37%] Building CXX object CMakeFiles/vfy_core.dir/src/z3/arithmetic_proof.cpp.o
+[ 41%] Building CXX object CMakeFiles/vfy_core.dir/src/z3/z3_adapter.cpp.o
+[ 44%] Building CXX object CMakeFiles/vfy_core.dir/src/z3/result_processor.cpp.o
+[ 48%] Linking CXX static library libvfy_core.a
+[ 48%] Built target vfy_core
+[ 55%] Building CXX object CMakeFiles/vfy.dir/src/verifier/main.cpp.o
+[ 55%] Building CXX object CMakeFiles/test_lexer.dir/tests/test_lexer.cpp.o
+[ 58%] Building CXX object CMakeFiles/vfy.dir/src/verifier/verifier.cpp.o
+[ 62%] Linking CXX executable test_lexer
+[ 62%] Built target test_lexer
+[ 65%] Building CXX object CMakeFiles/test_parser.dir/tests/test_parser.cpp.o
+[ 68%] Linking CXX executable vfy
+[ 68%] Built target vfy
+[ 72%] Building CXX object CMakeFiles/test_semantic_analyzer.dir/tests/test_semantic_analyzer.cpp.o
+[ 75%] Linking CXX executable test_parser
+[ 75%] Built target test_parser
+[ 79%] Building CXX object CMakeFiles/test_vc_generator.dir/tests/test_vc_generator.cpp.o
+./tests/test_semantic_analyzer.cpp: In function ‘vfy::ast::ExpressionPtr {anonymous}::int_lit(const std::string&amp;, std::size_t)’:
+./tests/test_semantic_analyzer.cpp:30:77: warning: missing initializer for member ‘vfy::ast::Expression::type’ [-Wmissing-field-initializers]
+   30 |                 vfy::ast::Expression{vfy::ast::IntegerLiteral{val}, sp(line)});
+      |                                                                             ^
+./tests/test_semantic_analyzer.cpp: In function ‘vfy::ast::ExpressionPtr {anonymous}::var_expr(const std::string&amp;, std::size_t)’:
+./tests/test_semantic_analyzer.cpp:36:80: warning: missing initializer for member ‘vfy::ast::VariableReference::symbol’ [-Wmissing-field-initializers]
+   36 |                 vfy::ast::Expression{vfy::ast::VariableReference{name, sp(line)}, sp(line)});
+      |                                                                                ^
+./tests/test_semantic_analyzer.cpp:36:91: warning: missing initializer for member ‘vfy::ast::Expression::type’ [-Wmissing-field-initializers]
+   36 |                 vfy::ast::Expression{vfy::ast::VariableReference{name, sp(line)}, sp(line)});
+      |                                                                                           ^
+./tests/test_semantic_analyzer.cpp: In function ‘vfy::ast::ExpressionPtr {anonymous}::result_expr(std::size_t)’:
+./tests/test_semantic_analyzer.cpp:42:75: warning: missing initializer for member ‘vfy::ast::Expression::type’ [-Wmissing-field-initializers]
+   42 |                 vfy::ast::Expression{vfy::ast::ResultReference{}, sp(line)});
+      |                                                                           ^
+./tests/test_semantic_analyzer.cpp: In function ‘vfy::ast::ExpressionPtr {anonymous}::bin_expr(vfy::ast::BinaryOperator, vfy::ast::ExpressionPtr, vfy::ast::ExpressionPtr, std::size_t)’:
+./tests/test_semantic_analyzer.cpp:51:110: warning: missing initializer for member ‘vfy::ast::Expression::type’ [-Wmissing-field-initializers]
+   51 |                 vfy::ast::Expression{vfy::ast::BinaryExpression{op, std::move(lhs), std::move(rhs)}, sp(line)});
+      |                                                                                                              ^
+./tests/test_semantic_analyzer.cpp: In function ‘vfy::ast::ExpressionPtr {anonymous}::call_expr(vfy::ast::BuiltinFunction, std::vector&lt;std::shared_ptr&lt;vfy::ast::Expression&gt; &gt;, std::size_t)’:
+./tests/test_semantic_analyzer.cpp:59:90: warning: missing initializer for member ‘vfy::ast::Expression::type’ [-Wmissing-field-initializers]
+   59 |                 vfy::ast::Expression{vfy::ast::BuiltinCall{fn, std::move(args)}, sp(line)});
+      |                                                                                          ^
+./tests/test_semantic_analyzer.cpp: In function ‘void {anonymous}::testForallShadowing()’:
+./tests/test_semantic_analyzer.cpp:156:55: warning: missing initializer for member ‘vfy::ast::ForAllFormula::symbol’ [-Wmissing-field-initializers]
+  156 |                 vfy::ast::ForAllFormula{&quot;x&quot;, inner_cmp}, sp(3)});
+      |                                                       ^
+./tests/test_semantic_analyzer.cpp: In function ‘void {anonymous}::testNameAndContextErrors()’:
+./tests/test_semantic_analyzer.cpp:198:67: warning: missing initializer for member ‘vfy::ast::VariableReference::symbol’ [-Wmissing-field-initializers]
+  198 |                 vfy::ast::Assignment{{&quot;a&quot;, sp(5)}, int_lit(&quot;5&quot;, 5)}, sp(5)}));
+      |                                                                   ^
+./tests/test_semantic_analyzer.cpp:200:72: warning: missing initializer for member ‘vfy::ast::VariableReference::symbol’ [-Wmissing-field-initializers]
+  200 |                 vfy::ast::Assignment{{&quot;result&quot;, sp(6)}, int_lit(&quot;5&quot;, 6)}, sp(6)}));
+      |                                                                        ^
+./tests/test_vc_generator.cpp: In function ‘vfy::ast::ExpressionPtr {anonymous}::integer(int)’:
+./tests/test_vc_generator.cpp:39:89: warning: missing initializer for member ‘vfy::ast::Expression::type’ [-Wmissing-field-initializers]
+   39 |     return std::make_shared&lt;Expression&gt;(Expression{IntegerLiteral{std::to_string(value)}});
+      |                                                                                         ^
+./tests/test_vc_generator.cpp: In function ‘vfy::ast::Formula {anonymous}::comparison(const std::string&amp;, vfy::ast::ComparisonOperator, int)’:
+./tests/test_vc_generator.cpp:44:83: warning: missing initializer for member ‘vfy::ast::VariableReference::symbol’ [-Wmissing-field-initializers]
+   44 |     auto variable = std::make_shared&lt;Expression&gt;(Expression{VariableReference{name}});
+      |                                                                                   ^
+./tests/test_vc_generator.cpp:44:84: warning: missing initializer for member ‘vfy::ast::Expression::type’ [-Wmissing-field-initializers]
+   44 |     auto variable = std::make_shared&lt;Expression&gt;(Expression{VariableReference{name}});
+      |                                                                                    ^
+./tests/test_vc_generator.cpp: In function ‘void {anonymous}::mutablePathAndInvariantDefinedness()’:
+./tests/test_vc_generator.cpp:229:69: warning: missing initializer for member ‘vfy::ast::VariableReference::symbol’ [-Wmissing-field-initializers]
+  229 |     auto increment = statement(Assignment{{&quot;x&quot;, span(7)}, integer(1)}, 7);
+      |                                                                     ^
+[ 82%] Linking CXX executable test_semantic_analyzer
+[ 82%] Built target test_semantic_analyzer
+[ 86%] Building CXX object CMakeFiles/test_wp.dir/tests/test_wp.cpp.o
+./tests/test_wp.cpp:32:29: warning: missing initializer for member ‘vfy::ast::Type::degree’ [-Wmissing-field-initializers]
+   32 | const Type Int{TypeKind::Int};
+      |                             ^
+./tests/test_wp.cpp:33:29: warning: missing initializer for member ‘vfy::ast::Type::degree’ [-Wmissing-field-initializers]
+   33 | const Type Rat{TypeKind::Rat};
+      |                             ^
+[ 89%] Linking CXX executable test_vc_generator
+[ 89%] Built target test_vc_generator
+[ 93%] Building CXX object CMakeFiles/test_z3_result.dir/tests/test_z3_result.cpp.o
+./tests/test_z3_result.cpp:34:29: warning: missing initializer for member ‘vfy::ast::Type::degree’ [-Wmissing-field-initializers]
+   34 | const Type Int{TypeKind::Int};
+      |                             ^
+./tests/test_z3_result.cpp:35:29: warning: missing initializer for member ‘vfy::ast::Type::degree’ [-Wmissing-field-initializers]
+   35 | const Type Rat{TypeKind::Rat};
+      |                             ^
+./tests/test_z3_result.cpp: In function ‘void testIntRatPromotion()’:
+./tests/test_z3_result.cpp:153:33: warning: missing initializer for member ‘vfy::ast::Type::degree’ [-Wmissing-field-initializers]
+  153 |     const Type Rat{TypeKind::Rat};
+      |                                 ^
+[ 96%] Linking CXX executable test_wp
+[ 96%] Built target test_wp
+[100%] Linking CXX executable test_z3_result
+[100%] Built target test_z3_result</pre>
+      </details>
+    </section>
+    <section class="scene" id="tests" aria-labelledby="tests-title" hidden>
+      <h2 id="tests-title">Тесты</h2>
+      <pre><span class="cmd">$ ctest --test-dir build --output-on-failure</span>
+Test project ./build
+    Start 1: test_lexer
+1/7 Test #1: test_lexer .......................   Passed    0.01 sec
+    Start 2: test_parser
+2/7 Test #2: test_parser ......................   Passed    0.00 sec
+    Start 3: test_semantic_analyzer
+3/7 Test #3: test_semantic_analyzer ...........   Passed    0.00 sec
+    Start 4: test_vc_generator
+4/7 Test #4: test_vc_generator ................   Passed    0.00 sec
+    Start 5: test_wp
+5/7 Test #5: test_wp ..........................   Passed    0.00 sec
+    Start 6: test_z3_result
+6/7 Test #6: test_z3_result ...................   Passed    0.05 sec
+    Start 7: test_samples
+7/7 Test #7: test_samples .....................   Passed    0.47 sec
+
+100% tests passed out of 7
+
+Total Test time (real) =   0.53 sec</pre>
+    </section>
+    <section class="scene" id="derivative" aria-labelledby="derivative-title" hidden>
+      <h2 id="derivative-title">derivative.vfy</h2>
+      <p class="lead"><strong class="proved">PROVED</strong> · Доказан контракт на коэффициенты производной.</p>
+      <pre><span class="cmd">$ printf &#x27;%s\n&#x27; &#x27;samples/derivative.vfy&#x27; | ./build/vfy</span>
+Введите путь к файлу .vfy для проверки:
+
+=== Результат проверки ===
+Функция: derivative
+Исходный файл: samples/derivative.vfy
+Вердикт: PROVED
+Всего условий: 3 (UNSAT: 3, SAT: 0, UNKNOWN: 0)
+VC #1 [Main] UNSAT
+VC #2 [LoopPreservation] UNSAT
+VC #3 [LoopExit] UNSAT</pre>
+      <details><summary>Исходный код VFY</summary>
+        <pre><code>function derivative(p: poly[8]) -&gt; poly[8]
+requires true;
+ensures (forall (k: int). (
+            (k &gt;= 0 &amp;&amp; k &lt; 8) -&gt;
+            coeff(result, k) = (k + 1) * coeff(p, k + 1)
+         ))
+     &amp;&amp; coeff(result, 8) = rat(0, 1);
+{
+    var out: poly[8] := zero_poly(8);
+    var i: int := 0;
+
+    while (i &lt; 8)
+    invariant i &gt;= 0 &amp;&amp; i &lt;= 8
+           &amp;&amp; (forall (k: int). (
+              (k &gt;= 0 &amp;&amp; k &lt; i) -&gt;
+              coeff(out, k) = (k + 1) * coeff(p, k + 1)
+           ))
+           &amp;&amp; (forall (k: int). (
+              (k &gt;= i &amp;&amp; k &lt;= 8) -&gt;
+              coeff(out, k) = rat(0, 1)
+           ));
+    {
+        out := set_coeff(out, i, (i + 1) * coeff(p, i + 1));
+        i := i + 1;
+    }
+
+    return out;
+}</code></pre>
+      </details>
+    </section>
+    <section class="scene" id="gcd" aria-labelledby="gcd-title" hidden>
+      <h2 id="gcd-title">gcd.vfy</h2>
+      <p class="lead"><strong class="proved">PROVED</strong> · Доказаны контракт на НОД и инвариант цикла.</p>
+      <pre><span class="cmd">$ printf &#x27;%s\n&#x27; &#x27;samples/gcd.vfy&#x27; | ./build/vfy</span>
+Введите путь к файлу .vfy для проверки:
+
+=== Результат проверки ===
+Функция: gcd
+Исходный файл: samples/gcd.vfy
+Вердикт: PROVED
+Всего условий: 3 (UNSAT: 3, SAT: 0, UNKNOWN: 0)
+VC #1 [Main] UNSAT
+VC #2 [LoopPreservation] UNSAT
+VC #3 [LoopExit] UNSAT</pre>
+      <details><summary>Исходный код VFY</summary>
+        <pre><code>function gcd(a: int, b: int) -&gt; int
+requires a &gt;= 0 &amp;&amp; b &gt;= 0 &amp;&amp; (a &gt; 0 || b &gt; 0);
+ensures result &gt; 0
+     &amp;&amp; a % result = 0
+     &amp;&amp; b % result = 0
+     &amp;&amp; (forall (d: int). (
+        (d &gt; 0 &amp;&amp; a % d = 0 &amp;&amp; b % d = 0) -&gt; d &lt;= result
+     ));
+{
+    var x: int := a;
+    var y: int := b;
+    var t: int := 0;
+
+    while (y != 0)
+    invariant x &gt;= 0 &amp;&amp; y &gt;= 0
+           &amp;&amp; (x &gt; 0 || y &gt; 0)
+           &amp;&amp; (forall (d: int). (
+              d &gt; 0 -&gt;
+              (((a % d = 0 &amp;&amp; b % d = 0) -&gt;
+                (x % d = 0 &amp;&amp; y % d = 0))
+               &amp;&amp;
+               ((x % d = 0 &amp;&amp; y % d = 0) -&gt;
+                (a % d = 0 &amp;&amp; b % d = 0)))
+           ));
+    {
+        t := x % y;
+        x := y;
+        y := t;
+    }
+
+    return x;
+}</code></pre>
+      </details>
+    </section>
+    <section class="scene" id="simplify" aria-labelledby="simplify-title" hidden>
+      <h2 id="simplify-title">simplify.vfy</h2>
+      <p class="lead"><strong class="proved">PROVED</strong> · Доказаны равенство дробей и несократимость результата.</p>
+      <pre><span class="cmd">$ printf &#x27;%s\n&#x27; &#x27;samples/simplify.vfy&#x27; | ./build/vfy</span>
+Введите путь к файлу .vfy для проверки:
+
+=== Результат проверки ===
+Функция: simplify
+Исходный файл: samples/simplify.vfy
+Вердикт: PROVED
+Всего условий: 3 (UNSAT: 3, SAT: 0, UNKNOWN: 0)
+VC #1 [Main] UNSAT
+VC #2 [LoopPreservation] UNSAT
+VC #3 [LoopExit] UNSAT</pre>
+      <details><summary>Исходный код VFY</summary>
+        <pre><code>function simplify(r: rat) -&gt; rat
+requires den(r) &gt; 0;
+ensures den(result) &gt; 0
+     &amp;&amp; num(result) * den(r) = num(r) * den(result)
+     &amp;&amp; (forall (d: int). (
+        d &gt; 1 -&gt; !(
+            abs(num(result)) % d = 0
+            &amp;&amp; den(result) % d = 0
+        )
+     ));
+{
+    var n: int := abs(num(r));
+    var d: int := den(r);
+
+    var x: int := n;
+    var y: int := d;
+    var t: int := 0;
+
+    var g: int := 1;
+    var result_num: int := 0;
+
+    if (n = 0)
+    {
+        d := 1;
+    }
+    else
+    {
+        while (y != 0)
+        invariant x &gt;= 0 &amp;&amp; y &gt;= 0
+               &amp;&amp; (x &gt; 0 || y &gt; 0)
+               &amp;&amp; (forall (q: int). (
+                  q &gt; 0 -&gt;
+                  (((n % q = 0 &amp;&amp; d % q = 0) -&gt;
+                    (x % q = 0 &amp;&amp; y % q = 0))
+                   &amp;&amp;
+                   ((x % q = 0 &amp;&amp; y % q = 0) -&gt;
+                    (n % q = 0 &amp;&amp; d % q = 0)))
+               ));
+        {
+            t := x % y;
+            x := y;
+            y := t;
+        }
+        g := x;
+
+        n := n div g;
+        d := d div g;
+    }
+
+    if (num(r) &lt; 0)
+    {
+        result_num := -n;
+    }
+    else
+    {
+        result_num := n;
+    }
+
+    return rat(result_num, d);
+}</code></pre>
+      </details>
+    </section>
+    <section class="scene" id="wrong-gcd" aria-labelledby="wrong-gcd-title" hidden>
+      <h2 id="wrong-gcd-title">wrong_gcd.vfy</h2>
+      <p class="lead"><strong class="proved">PROVED</strong> · Тело вычисляет НОД. Ослабленный контракт требует общего делителя.</p>
+      <pre><span class="cmd">$ printf &#x27;%s\n&#x27; &#x27;samples/wrong_gcd.vfy&#x27; | ./build/vfy</span>
+Введите путь к файлу .vfy для проверки:
+
+=== Результат проверки ===
+Функция: gcd
+Исходный файл: samples/wrong_gcd.vfy
+Вердикт: PROVED
+Всего условий: 3 (UNSAT: 3, SAT: 0, UNKNOWN: 0)
+VC #1 [Main] UNSAT
+VC #2 [LoopPreservation] UNSAT
+VC #3 [LoopExit] UNSAT</pre>
+      <details><summary>Исходный код VFY</summary>
+        <pre><code>function gcd(a: int, b: int) -&gt; int
+requires a &gt;= 0 &amp;&amp; b &gt;= 0 &amp;&amp; (a &gt; 0 || b &gt; 0);
+ensures result &gt; 0
+     &amp;&amp; a % result = 0
+     &amp;&amp; b % result = 0;
+{
+    var x: int := a;
+    var y: int := b;
+    var t: int := 0;
+
+    while (y != 0)
+    invariant x &gt;= 0 &amp;&amp; y &gt;= 0
+           &amp;&amp; (x &gt; 0 || y &gt; 0)
+           &amp;&amp; (forall (d: int). (
+              d &gt; 0 -&gt;
+              (((a % d = 0 &amp;&amp; b % d = 0) -&gt;
+                (x % d = 0 &amp;&amp; y % d = 0))
+               &amp;&amp;
+               ((x % d = 0 &amp;&amp; y % d = 0) -&gt;
+                (a % d = 0 &amp;&amp; b % d = 0)))
+           ));
+    {
+        t := x % y;
+        x := y;
+        y := t;
+    }
+
+    return x;
+}</code></pre>
+      </details>
+    </section>
+    <section class="scene" id="wrong-derivative" aria-labelledby="wrong-derivative-title" hidden>
+      <h2 id="wrong-derivative-title">wrong_derivative.vfy</h2>
+      <p class="lead"><strong class="failed">FAILED</strong> · Контрпример к выходу из цикла. При обновлении коэффициента пропущен множитель.</p>
+      <pre><span class="cmd">$ printf &#x27;%s\n&#x27; &#x27;samples/wrong_derivative.vfy&#x27; | ./build/vfy</span>
+Введите путь к файлу .vfy для проверки:
+
+=== Результат проверки ===
+Функция: derivative
+Исходный файл: samples/wrong_derivative.vfy
+Вердикт: FAILED
+Всего условий: 3 (UNSAT: 2, SAT: 1, UNKNOWN: 0)
+VC #1 [Main] UNSAT
+VC #2 [LoopPreservation] UNSAT
+VC #3 [LoopExit] SAT
+Файл контрпримеров: counterexamples/derivative_20261219_091949_counterexamples.txt
+
+COUNTEREXAMPLES
+Функция: derivative
+Исходный файл: samples/wrong_derivative.vfy
+
+VC #3 [LoopExit]
+Описание: Loop exit establishes the continuation
+Местоположение: строка 12, колонка 5
+Условие: ((((((i &gt;= 0) &amp;&amp; (i &lt;= 8)) &amp;&amp; (forall (k: int). (((k &gt;= 0) &amp;&amp; (k &lt; i)) -&gt; (coeff(out, k) = (+(1) * coeff(p, (k + 1))))))) &amp;&amp; (forall (k: int). (((k &gt;= i) &amp;&amp; (k &lt;= 8)) -&gt; (coeff(out, k) = rat(0, 1))))) &amp;&amp; (!(i &lt; 8))) -&gt; (((forall (k: int). (((k &gt;= 0) &amp;&amp; (k &lt; 8)) -&gt; (((0 &lt;= k) &amp;&amp; (k &lt;= 8)) &amp;&amp; ((0 &lt;= (k + 1)) &amp;&amp; ((k + 1) &lt;= 8))))) &amp;&amp; (((0 &lt;= 8) &amp;&amp; (8 &lt;= 8)) &amp;&amp; (1 != 0))) &amp;&amp; ((forall (k: int). (((k &gt;= 0) &amp;&amp; (k &lt; 8)) -&gt; (coeff(out, k) = ((k + 1) * coeff(p, (k + 1)))))) &amp;&amp; (coeff(out, 8) = rat(0, 1)))))
+Model of the negated VC:
+(define-fun p_num () (Array Int Int)
+  (store (store ((as const (Array Int Int)) 1) 10 2004) 8 (- 3)))
+(define-fun p_den () (Array Int Int)
+  (store (store ((as const (Array Int Int)) 1) 9 2282) 10 2107))
+(define-fun out_den () (Array Int Int)
+  (_ as-array k!34))
+(define-fun i () Int
+  8)
+(define-fun out_num () (Array Int Int)
+  (_ as-array k!35))
+(define-fun k!36 ((x!0 Int)) Int
+  (ite (&lt;= 7 x!0) (ite (&lt;= 8 x!0) (ite (&lt;= 9 x!0) 9 8) 7) 0))
+(define-fun k!34 ((x!0 Int)) Int
+  (let ((a!1 (ite (= (k!36 x!0) 9) (- 2) (ite (= (k!36 x!0) 7) (- 3) 39))))
+    (ite (= (k!36 x!0) 0) (- 1) a!1)))
+(define-fun k!35 ((x!0 Int)) Int
+  (let ((a!1 (ite (or (= (k!36 x!0) 0) (= (k!36 x!0) 9))
+                  (- 1)
+                  (ite (= (k!36 x!0) 7) 9 38))))
+    (ite (= (k!36 x!0) 8) 0 a!1)))
+----------------------------------------</pre>
+      <details><summary>Исходный код VFY</summary>
+        <pre><code>function derivative(p: poly[8]) -&gt; poly[8]
+requires true;
+ensures (forall (k: int). (
+            (k &gt;= 0 &amp;&amp; k &lt; 8) -&gt;
+            coeff(result, k) = (k + 1) * coeff(p, k + 1)
+         ))
+     &amp;&amp; coeff(result, 8) = rat(0, 1);
+{
+    var out: poly[8] := zero_poly(8);
+    var i: int := 0;
+
+    while (i &lt; 8)
+    invariant i &gt;= 0 &amp;&amp; i &lt;= 8
+           &amp;&amp; (forall (k: int). (
+              (k &gt;= 0 &amp;&amp; k &lt; i) -&gt;
+              coeff(out, k) = ( + 1) * coeff(p, k + 1)
+           ))
+           &amp;&amp; (forall (k: int). (
+              (k &gt;= i &amp;&amp; k &lt;= 8) -&gt;
+              coeff(out, k) = rat(0, 1)
+           ));
+    {
+        out := set_coeff(out, i, coeff(p, i + 1));
+        i := i + 1;
+    }
+
+    return out;
+}</code></pre>
+      </details>
+    </section>
+    <section class="scene" id="wrong-simplify" aria-labelledby="wrong-simplify-title" hidden>
+      <h2 id="wrong-simplify-title">wrong_simplify.vfy</h2>
+      <p class="lead"><strong class="failed">FAILED</strong> · Модель на выходе из цикла даёт вход -3/6. Код возвращает -1/6 и меняет значение дроби.</p>
+      <pre><span class="cmd">$ printf &#x27;%s\n&#x27; &#x27;samples/wrong_simplify.vfy&#x27; | ./build/vfy</span>
+Введите путь к файлу .vfy для проверки:
+
+=== Результат проверки ===
+Функция: simplify
+Исходный файл: samples/wrong_simplify.vfy
+Вердикт: FAILED
+Всего условий: 3 (UNSAT: 2, SAT: 1, UNKNOWN: 0)
+VC #1 [Main] UNSAT
+VC #2 [LoopPreservation] UNSAT
+VC #3 [LoopExit] SAT
+Файл контрпримеров: counterexamples/simplify_20261219_091949_counterexamples.txt
+
+COUNTEREXAMPLES
+Функция: simplify
+Исходный файл: samples/wrong_simplify.vfy
+
+VC #3 [LoopExit]
+Описание: Loop exit establishes the continuation
+Местоположение: строка 22, колонка 9
+Условие: ((((((((((((den(r) &gt; 0) &amp;&amp; (n = abs(num(r)))) &amp;&amp; (d = den(r))) &amp;&amp; (g = 1)) &amp;&amp; (result_num = 0)) &amp;&amp; (!(n = 0))) &amp;&amp; (x &gt;= 0)) &amp;&amp; (y &gt;= 0)) &amp;&amp; ((x &gt; 0) || (y &gt; 0))) &amp;&amp; (forall (q: int). ((q &gt; 0) -&gt; (((((n % q) = 0) &amp;&amp; ((d % q) = 0)) -&gt; (((x % q) = 0) &amp;&amp; ((y % q) = 0))) &amp;&amp; ((((x % q) = 0) &amp;&amp; ((y % q) = 0)) -&gt; (((n % q) = 0) &amp;&amp; ((d % q) = 0))))))) &amp;&amp; (!(y != 0))) -&gt; ((x &gt; 0) &amp;&amp; (((num(r) &lt; 0) -&gt; ((d != 0) &amp;&amp; ((den(rat(-((n div x)), d)) &gt; 0) &amp;&amp; ((num(rat(-((n div x)), d)) * den(r)) = (num(r) * den(rat(-((n div x)), d))))))) &amp;&amp; ((!(num(r) &lt; 0)) -&gt; ((d != 0) &amp;&amp; ((den(rat((n div x), d)) &gt; 0) &amp;&amp; ((num(rat((n div x), d)) * den(r)) = (num(r) * den(rat((n div x), d))))))))))
+Model of the negated VC:
+(define-fun r_den () Int
+  6)
+(define-fun x () Int
+  3)
+(define-fun r_num () Int
+  (- 3))
+(define-fun y () Int
+  0)
+(define-fun result_num () Int
+  0)
+(define-fun g () Int
+  1)
+(define-fun d () Int
+  6)
+(define-fun n () Int
+  3)
+(define-fun div0 ((x!0 Int) (x!1 Int)) Int
+  (ite (and (= x!0 6) (= x!1 3)) 2
+  (ite (and (= x!0 (- 3)) (= x!1 3)) (- 1)
+  (ite (and (= x!0 0) (= x!1 3)) 0
+    1))))
+(define-fun mod0 ((x!0 Int) (x!1 Int)) Int
+  0)
+----------------------------------------</pre>
+      <details><summary>Исходный код VFY</summary>
+        <pre><code>function simplify(r: rat) -&gt; rat
+requires den(r) &gt; 0;
+ensures den(result) &gt; 0
+     &amp;&amp; num(result) * den(r) = num(r) * den(result);
+{
+    var n: int := abs(num(r));
+    var d: int := den(r);
+
+    var x: int := n;
+    var y: int := d;
+    var t: int := 0;
+
+    var g: int := 1;
+    var result_num: int := 0;
+
+    if (n = 0)
+    {
+        d := 1;
+    }
+    else
+    {
+        while (y != 0)
+        invariant x &gt;= 0 &amp;&amp; y &gt;= 0
+               &amp;&amp; (x &gt; 0 || y &gt; 0)
+               &amp;&amp; (forall (q: int). (
+                  q &gt; 0 -&gt;
+                  (((n % q = 0 &amp;&amp; d % q = 0) -&gt;
+                    (x % q = 0 &amp;&amp; y % q = 0))
+                   &amp;&amp;
+                   ((x % q = 0 &amp;&amp; y % q = 0) -&gt;
+                    (n % q = 0 &amp;&amp; d % q = 0)))
+               ));
+        {
+            t := x % y;
+            x := y;
+            y := t;
+        }
+        g := x;
+
+        n := n div g;
+    }
+
+    if (num(r) &lt; 0)
+    {
+        result_num := -n;
+    }
+    else
+    {
+        result_num := n;
+    }
+
+    return rat(result_num, d);
+}</code></pre>
+      </details>
+    </section>
+    <section class="scene" id="correct-swap" aria-labelledby="correct-swap-title" hidden>
+      <h2 id="correct-swap-title">correct_swap.vfy</h2>
+      <p class="lead"><strong class="proved">PROVED</strong> · Доказано, что после обмена переменные содержат нужные значения.</p>
+      <pre><span class="cmd">$ printf &#x27;%s\n&#x27; &#x27;demo/correct_swap.vfy&#x27; | ./build/vfy</span>
+Введите путь к файлу .vfy для проверки:
+
+=== Результат проверки ===
+Функция: correct_swap
+Исходный файл: demo/correct_swap.vfy
+Вердикт: PROVED
+Всего условий: 1 (UNSAT: 1, SAT: 0, UNKNOWN: 0)
+VC #1 [Main] UNSAT</pre>
+      <details><summary>Исходный код VFY</summary>
+        <pre><code>function correct_swap(a: int, b: int) -&gt; int
+requires a &gt;= 0 &amp;&amp; b &gt;= 0;
+ensures result = a;
+{
+    var x: int := a;
+    var y: int := b;
+    var saved: int := x;
+    x := y;
+    y := saved;
+    assert x = b &amp;&amp; y = a;
+    return y;
+}</code></pre>
+      </details>
+    </section>
+    <section class="scene" id="wrong-swap" aria-labelledby="wrong-swap-title" hidden>
+      <h2 id="wrong-swap-title">wrong_swap.vfy</h2>
+      <p class="lead"><strong class="failed">FAILED</strong> · При a = 1, b = 0 второе присваивание читает уже перезаписанное значение.</p>
+      <pre><span class="cmd">$ printf &#x27;%s\n&#x27; &#x27;demo/wrong_swap.vfy&#x27; | ./build/vfy</span>
+Введите путь к файлу .vfy для проверки:
+
+=== Результат проверки ===
+Функция: wrong_swap
+Исходный файл: demo/wrong_swap.vfy
+Вердикт: FAILED
+Всего условий: 1 (UNSAT: 0, SAT: 1, UNKNOWN: 0)
+VC #1 [Main] SAT
+Файл контрпримеров: counterexamples/wrong_swap_20261219_091949_counterexamples.txt
+
+COUNTEREXAMPLES
+Функция: wrong_swap
+Исходный файл: demo/wrong_swap.vfy
+
+VC #1 [Main]
+Описание: Function satisfies its contract
+Местоположение: строка 1, колонка 1
+Условие: (((a &gt;= 0) &amp;&amp; (b &gt;= 0)) -&gt; (((b = b) &amp;&amp; (b = a)) &amp;&amp; (b = a)))
+Model of the negated VC:
+(define-fun b () Int
+  0)
+(define-fun a () Int
+  1)
+----------------------------------------</pre>
+      <details><summary>Исходный код VFY</summary>
+        <pre><code>function wrong_swap(a: int, b: int) -&gt; int
+requires a &gt;= 0 &amp;&amp; b &gt;= 0;
+ensures result = a;
+{
+    var x: int := a;
+    var y: int := b;
+    x := y;
+    y := x;
+    assert x = b &amp;&amp; y = a;
+    return y;
+}</code></pre>
+      </details>
+    </section>
+    </div>
+    <nav class="nav" aria-label="Переход между разделами">
+      <button id="prev" type="button" disabled>← Назад</button>
+      <button id="next" type="button">Вперёд →</button>
+    </nav>
+  </main>
+  <script>
+    const tabs = [...document.querySelectorAll('.tabs button')];
+    const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
+    const prev = document.getElementById('prev');
+    const next = document.getElementById('next');
+    let active = 0;
+
+    function show(index) {
+      active = Math.max(0, Math.min(tabs.length - 1, index));
+      tabs.forEach((tab, i) => {
+        tab.setAttribute('aria-pressed', String(i === active));
+        panels[i].hidden = i !== active;
+      });
+      prev.disabled = active === 0;
+      next.disabled = active === tabs.length - 1;
+    }
+
+    tabs.forEach((tab, i) => tab.addEventListener('click', () => show(i)));
+    prev.addEventListener('click', () => show(active - 1));
+    next.addEventListener('click', () => show(active + 1));
+    document.addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      if (event.target.closest('a, summary')) return;
+      event.preventDefault();
+      const focusTab = tabs.includes(document.activeElement);
+      show(active + (event.key === 'ArrowLeft' ? -1 : 1));
+      if (focusTab) tabs[active].focus();
+    });
+  </script>
+</body>
+</html>
