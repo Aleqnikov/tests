@@ -44,7 +44,7 @@ emcmake "$cmake_bin" -S "$root" -B "$build_root/vfy-build" \
 
 dist="$build_root/dist"
 mkdir -p "$dist/samples"
-cp "$root/web/"{index.html,style.css,app.js,worker.js} "$dist/"
+cp "$root/web/"{index.html,showcase.html,style.css,app.js,worker.js} "$dist/"
 cp "$build_root/vfy-build/"{vfy.mjs,vfy.wasm} "$dist/"
 cp "$root/samples/"*.vfy "$dist/samples/"
 cp "$root/web/Z3-LICENSE.txt" "$dist/"
